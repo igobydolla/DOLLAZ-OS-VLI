@@ -10,6 +10,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useTranslation } from 'react-i18next';
 
 import { AppShell } from './src/components/AppShell';
+import { VliWelcome } from './src/components/VliWelcome';
 import { PhonePhotoCapture } from './src/browser/PhonePhotoCapture';
 import { ReducedMotionProvider } from './src/components/app-ui';
 import { chatCjkFontFamily, guiFontFamilies } from './src/lib/guiFonts';
@@ -221,6 +222,7 @@ function AppContent({ fontsReady }: { fontsReady: boolean }) {
           history={history}
         />
       </View>
+      {!security.locked && <VliWelcome />}
       <PortalHost />
       <PhonePhotoCapture />
     </AppFontScaleContext.Provider>
