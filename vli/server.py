@@ -51,12 +51,12 @@ class Handler(BaseHTTPRequestHandler):
             self.reply({"error":"Invalid session token"},401);return False
         return True
     def do_GET(self):
-        if self.path=="/":
+        if urlparse(self.path).path=="/":
             self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.send_header("Cache-Control","no-store");self.end_headers();self.wfile.write(HTML.encode());return
         if not self.auth():return
-        if self.path=="/api/health":
+        if urlparse(self.path).path=="/api/health":
             self.reply({"model":MODEL,"workspace":ROOT.name,"execution_enabled":bool(os.environ.get("VLI_WORKSPACE")),"opencode_installed":bool(shutil.which("opencode") or (pathlib.Path.home()/".opencode/bin/opencode").is_file())});return
-        if self.path=="/api/state":
+        if urlparse(self.path).path=="/api/state":
             with LOCK:self.reply({"workspace":ROOT.name,"history":history(),"jobs":list(JOBS.values())})
         else:self.reply({"error":"Not found"},404)
     def do_POST(self):
