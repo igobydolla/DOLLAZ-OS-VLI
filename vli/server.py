@@ -7,6 +7,7 @@ ROOT=pathlib.Path(os.environ.get("VLI_WORKSPACE",os.getcwd())).resolve()
 HOME=pathlib.Path.home()/".dollaz-vli"
 HOME.mkdir(mode=0o700,exist_ok=True)
 TOKEN=secrets.token_urlsafe(32)
+CHAT_LOCK=threading.Lock()
 LOCK=threading.RLock()
 JOBS={}
 HISTORY=HOME/"conversation.json"
@@ -20,6 +21,8 @@ def save(rows):
     p.chmod(0o600)
     p.replace(HISTORY)
 def chat(prompt):
+    with CHAT_LOCK: return chat_serial(prompt)
+def chat_serial(prompt):
     with LOCK: rows=history()
     messages=[{"role":"system","content":"You are VLI, a concise conversational assistant. Discuss goals and help plan revenue-generating work. Never claim to execute tasks or confirm payment. Actual execution is separately authorized."}]+rows[-16:]+[{"role":"user","content":prompt}]
     req=urllib.request.Request("http://127.0.0.1:11434/api/chat",data=json.dumps({"model":MODEL,"messages":messages,"stream":False,"think":False}).encode(),headers={"Content-Type":"application/json"})
@@ -29,6 +32,7 @@ def chat(prompt):
 def run(job,prompt):
     try:
         executable=shutil.which("opencode") or str(pathlib.Path.home()/".opencode/bin/opencode")
+        if not pathlib.Path(executable).is_file(): raise RuntimeError("OpenCode not installed")
         model=os.environ.get("VLI_EXEC_MODEL","ollama/qwen3:4b")
         # The project is explicitly selected by the operator, never by model output.
         result=subprocess.run([executable,"run","-m",model,"Work only in this project. Do not deploy, spend money, contact buyers, access credentials or make destructive changes. "+prompt],cwd=ROOT,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=600)
@@ -50,6 +54,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=="/":
             self.send_response(200);self.send_header("Content-Type","text/html; charset=utf-8");self.send_header("Cache-Control","no-store");self.end_headers();self.wfile.write(HTML.encode());return
         if not self.auth():return
+        if self.path=="/api/health":
+            self.reply({"model":MODEL,"workspace":ROOT.name,"execution_enabled":bool(os.environ.get("VLI_WORKSPACE")),"opencode_installed":bool(shutil.which("opencode") or (pathlib.Path.home()/".opencode/bin/opencode").is_file())});return
         if self.path=="/api/state":
             with LOCK:self.reply({"workspace":ROOT.name,"history":history(),"jobs":list(JOBS.values())})
         else:self.reply({"error":"Not found"},404)
@@ -62,7 +68,7 @@ class Handler(BaseHTTPRequestHandler):
             if not prompt or len(prompt)>8000:raise ValueError("Invalid prompt")
             if self.path=="/api/chat":self.reply({"answer":chat(prompt)})
             elif self.path=="/api/jobs":
-                if not (ROOT/".git").exists():raise ValueError("Select a Git workspace using VLI_WORKSPACE")
+                if not os.environ.get("VLI_WORKSPACE") or not (ROOT/".git").exists():raise ValueError("Select a Git workspace using VLI_WORKSPACE")
                 with LOCK:
                     if any(j["status"]=="running" for j in JOBS.values()):raise ValueError("A task is already running")
                     job=uuid.uuid4().hex;JOBS[job]={"id":job,"prompt":prompt,"status":"running","output":""}
