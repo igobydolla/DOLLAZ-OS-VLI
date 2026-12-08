@@ -1,0 +1,15 @@
+name: VLI contract checks
+on:
+  push:
+    branches: [vli-mvp]
+    paths: ['vli/**', '.github/workflows/vli-contract.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s vli -p 'test_*.py' -v
